@@ -28,7 +28,12 @@ const readFile = (f: File) =>
     fr.readAsDataURL(f);
   });
 
-/** Cari area transparan (lubang foto) pada frame, urut atas→bawah lalu kiri→kanan. */
+/**
+ * Cari area transparan (lubang foto) pada frame, urut atas→bawah lalu kiri→kanan.
+ * Area transparan yang menyentuh tepi gambar dianggap LATAR (mis. frame berbentuk bebas
+ * dengan sekeliling transparan), bukan lubang — kecuali bila tidak ada lubang lain sama sekali
+ * (frame lama yang fotonya memang sampai ke tepi).
+ */
 export function detectHoles(img: HTMLImageElement | HTMLCanvasElement, width: number, height: number): Rect[] {
   const s = Math.min(1, SCAN / Math.max(width, height));
   const w = Math.max(1, Math.round(width * s));
@@ -43,6 +48,7 @@ export function detectHoles(img: HTMLImageElement | HTMLCanvasElement, width: nu
   const seen = new Uint8Array(w * h);
   const clear = (i: number) => data[i * 4 + 3] < ALPHA_CUT;
   const holes: Rect[] = [];
+  const edgeHoles: Rect[] = [];
   const stack: number[] = [];
 
   for (let start = 0; start < w * h; start++) {
@@ -62,14 +68,16 @@ export function detectHoles(img: HTMLImageElement | HTMLCanvasElement, width: nu
       for (const n of next) if (n >= 0 && !seen[n] && clear(n)) { seen[n] = 1; stack.push(n); }
     }
     if (area < w * h * MIN_HOLE) continue;
+    const touchesEdge = minX === 0 || minY === 0 || maxX === w - 1 || maxY === h - 1;
     // Lebarkan 1px hasil scan agar tidak ada celah di tepi; frame menutupi kelebihannya.
     const x0 = Math.max(0, (minX - 1) / s), y0 = Math.max(0, (minY - 1) / s);
     const x1 = Math.min(width, (maxX + 2) / s), y1 = Math.min(height, (maxY + 2) / s);
-    holes.push({ x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) });
+    (touchesEdge ? edgeHoles : holes).push({ x: Math.round(x0), y: Math.round(y0), w: Math.round(x1 - x0), h: Math.round(y1 - y0) });
   }
+  const found = holes.length ? holes : edgeHoles;
 
   const rowTol = height * 0.02;
-  return holes.sort((a, b) => (Math.abs(a.y - b.y) > rowTol ? a.y - b.y : a.x - b.x));
+  return found.sort((a, b) => (Math.abs(a.y - b.y) > rowTol ? a.y - b.y : a.x - b.x));
 }
 
 /** Ubah file PNG yang diunggah menjadi draft frame siap dikirim ke server. */
