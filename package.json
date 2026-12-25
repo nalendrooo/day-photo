@@ -1,5 +1,5 @@
 {
-  "name": "kilatbox",
+  "name": "day-photo",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -9,9 +9,13 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@vercel/blob": "^2.9.0",
+    "gifenc": "^1.0.3",
     "next": "^15.1.0",
+    "postgres": "^4.3.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

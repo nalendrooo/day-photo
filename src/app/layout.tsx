@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'KILATBOX — PHOTOBOOTH',
-  description: 'Photobooth brutalist yang berjalan 100% offline di browser.',
+  title: 'Day Photo — Photobooth',
+  description: 'Photobooth brutalist di browser — jepret, cetak strip, simpan, dan bagikan.',
   icons: { icon: '/assets/favicon.svg' },
 };
 

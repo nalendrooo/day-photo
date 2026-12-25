@@ -1,26 +1,63 @@
-export type Session = {
+/** Hasil foto yang tersimpan di server. `strip` & `photos` berisi URL gambar. */
+export type Result = {
   id: string;
-  photos: string[];
-  frame: FrameId;
+  owner: string;
+  frame: FrameRef;
   filter: FilterId;
+  isPublic: boolean;
+  isOwner: boolean;
   strip: string;
+  photos: string[];
+  /** URL video Live per foto (sejajar dengan `photos`); null = foto tanpa Live. */
+  clips: (string | null)[];
   at: number;
 };
+export type ResultSummary = Pick<Result, 'id' | 'isPublic' | 'strip' | 'at'>;
 
-export type FrameId = 'yellow' | 'white' | 'black' | 'red';
+export type Me = { username: string; role: 'user' | 'admin' };
+
+/** Ringkasan user untuk halaman admin. */
+export type AdminUser = {
+  username: string;
+  role: 'user' | 'admin';
+  createdAt: number;
+  results: number;
+  publicResults: number;
+  lastResultAt: number | null;
+};
+
+/** Referensi frame yang disimpan di hasil: `custom:<id frame>`. */
+export type FrameRef = `custom:${string}`;
+export const frameRef = (f: { id: string }): FrameRef => `custom:${f.id}`;
+
 export type FilterId = 'none' | 'bw' | 'warm' | 'cool';
 
-export type Frame = { id: FrameId; name: string; bg: string; ink: string; stickers: [string, string] };
+export type Rect = { x: number; y: number; w: number; h: number };
+export type CustomFrame = {
+  id: string;
+  name: string;
+  src: string;   // URL gambar PNG (/api/frames/<id>/image), atau data URL saat masih draft
+  width: number;
+  height: number;
+  holes: Rect[]; // area transparan untuk foto (px gambar asli), urut atas→bawah
+  shots: number[]; // pilihan jumlah foto yang boleh dipakai user, mis. [3, 6]
+  at: number;
+};
+/** Frame hasil olahan di browser, belum disimpan ke database. */
+export type FrameDraft = Omit<CustomFrame, 'id' | 'at' | 'shots'>;
 export type Filter = { id: FilterId; name: string; css: string };
 
-export const SHOTS = 3;
+export const MAX_SHOTS = 6; // batas foto per hasil
 
-export const FRAMES: Frame[] = [
-  { id: 'yellow', name: 'KUNING', bg: '#ffe600', ink: '#000000', stickers: ['star', 'bolt'] },
-  { id: 'white', name: 'PUTIH', bg: '#ffffff', ink: '#000000', stickers: ['heart', 'sparkle'] },
-  { id: 'black', name: 'HITAM', bg: '#000000', ink: '#ffe600', stickers: ['star', 'sparkle'] },
-  { id: 'red', name: 'MERAH', bg: '#ff2e2e', ink: '#000000', stickers: ['bolt', 'heart'] },
-];
+/** Pilihan jumlah foto yang ditawarkan saat admin mengunggah frame dengan n lubang. */
+export function shotChoices(holes: number): number[] {
+  const max = Math.min(holes, MAX_SHOTS);
+  const set = new Set([3, 6, max].filter(n => n >= 1 && n <= max));
+  return [...set].sort((a, b) => a - b);
+}
+
+/** Default bila frame belum punya pengaturan: isi semua lubang (maks MAX_SHOTS). */
+export const defaultShots = (holes: number) => [Math.min(holes, MAX_SHOTS)];
 
 export const FILTERS: Filter[] = [
   { id: 'none', name: 'ASLI', css: 'none' },

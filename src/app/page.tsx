@@ -2,71 +2,140 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Header from '@/components/Header';
-import { allSessions } from '@/lib/db';
-import { createSession } from '@/lib/session';
-import { SHOTS, type Session } from '@/lib/types';
+import FrameTryOn from '@/components/FrameTryOn';
+import Lightbox, { type LightboxItem } from '@/components/Lightbox';
+import { useMe } from '@/lib/auth';
+import { listFrames } from '@/lib/frame';
+import { listResults } from '@/lib/session';
+import type { CustomFrame, ResultSummary } from '@/lib/types';
 
-const readFile = (f: File) =>
-  new Promise<string>(res => {
-    const fr = new FileReader();
-    fr.onload = () => res(fr.result as string);
-    fr.readAsDataURL(f);
-  });
+const frameDetail = (f: CustomFrame) => `${f.shots.join(' / ')} FOTO · ${f.holes.length} LUBANG`;
 
 export default function Home() {
   const router = useRouter();
-  const [history, setHistory] = useState<Session[] | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const me = useMe();
+  const [history, setHistory] = useState<ResultSummary[] | null>(null);
+  const [frames, setFrames] = useState<CustomFrame[] | null>(null);
 
   useEffect(() => {
-    allSessions().then(l => setHistory(l.sort((a, b) => b.at - a.at))).catch(() => setHistory([]));
+    if (me) listResults().then(setHistory).catch(() => setHistory([]));
+  }, [me]);
+
+  // Daftar frame publik — tampil juga untuk pengunjung yang belum login.
+  useEffect(() => {
+    listFrames().then(setFrames).catch(() => setFrames([]));
   }, []);
 
-  async function onFiles(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []).slice(0, SHOTS);
-    if (!files.length) return;
-    const photos = await Promise.all(files.map(readFile));
-    while (photos.length < SHOTS) photos.push(photos[photos.length - 1]);
-    e.target.value = '';
-    const s = await createSession(photos);
-    router.push(`/result/${s.id}`);
+  function needLogin(next: string) {
+    if (me) return false;
+    router.push(`/login?next=${encodeURIComponent(next)}`);
+    return true;
+  }
+
+  // ---- Tampilan besar frame sebelum dipakai
+  const [openFrame, setOpenFrame] = useState<number | null>(null);
+  const closeFrame = useCallback(() => setOpenFrame(null), []);
+  const frameItems = useMemo<LightboxItem[]>(
+    () => (frames ?? []).map(f => ({ src: f.src, label: f.name, detail: frameDetail(f), checker: true })),
+    [frames],
+  );
+
+  // ---- Coba frame dengan kamera (pratinjau lokal, tanpa login)
+  const [tryOn, setTryOn] = useState<CustomFrame | null>(null);
+  const closeTryOn = useCallback(() => setTryOn(null), []);
+
+  function pickFrame(f: CustomFrame) {
+    const href = `/booth?frame=${f.id}`;
+    if (!needLogin(href)) router.push(href);
   }
 
   return (
     <>
-      <Header tag="v1.0 / OFFLINE" />
+      <Header tag="v1.1" />
       <main className="wrap">
         <section className="hero">
           <h1>JEPRET.<br />CETAK.<br />SELESAI.</h1>
-          <p>Photobooth mentah di browser. 3 foto, bingkai tebal, unduh stripnya. Tanpa server, tanpa basa-basi.</p>
+          <p>Photobooth mentah di browser. Pilih frame, jepret atau unggah foto, unduh stripnya, bagikan link-nya.</p>
           <div className="row">
-            <Link href="/booth" className="btn primary">Mulai foto →</Link>
-            <button className="btn" onClick={() => fileRef.current?.click()}>Unggah foto</button>
-            <Link href="/hasil" className="btn">Hasil foto saya</Link>
-            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onFiles} />
+            <Link href="/booth" className="btn primary" onClick={e => { if (needLogin('/booth')) e.preventDefault(); }}>
+              Mulai foto →
+            </Link>
+            <Link href="/booth" className="btn" onClick={e => { if (needLogin('/booth')) e.preventDefault(); }}>
+              Unggah foto
+            </Link>
+            <Link href="/hasil" className="btn">Contoh hasil</Link>
           </div>
         </section>
 
         <section className="card">
-          <h2>Riwayat</h2>
-          {history === null ? (
+          <h2>Hasil saya</h2>
+          {me === undefined || (me && history === null) ? (
             <div className="spinner" aria-label="Memuat" />
-          ) : history.length === 0 ? (
+          ) : me === null ? (
+            <div className="row">
+              <p className="muted" style={{ flexBasis: '100%' }}>MASUK UNTUK MENYIMPAN &amp; MELIHAT HASIL FOTOMU.</p>
+              <Link href="/login" className="btn">Masuk</Link>
+              <Link href="/register" className="btn">Daftar</Link>
+            </div>
+          ) : history!.length === 0 ? (
             <p className="muted">BELUM ADA FOTO.</p>
           ) : (
             <div className="history">
-              {history.map(s => (
-                <Link key={s.id} href={`/result/${s.id}`}>
+              {history!.map(s => (
+                <Link key={s.id} href={`/result/${s.id}`} title={s.isPublic ? 'Publik' : 'Privat'}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.strip} alt="" />
+                  <img src={s.strip} alt="" loading="lazy" />
+                  {s.isPublic && <span className="badge">PUBLIK</span>}
                 </Link>
               ))}
             </div>
           )}
         </section>
+
+        <section className="card">
+          <h2>Jelajahi frame</h2>
+          {frames === null ? (
+            <div className="spinner" aria-label="Memuat" />
+          ) : frames.length === 0 ? (
+            <p className="muted">BELUM ADA FRAME.</p>
+          ) : (
+            <>
+              <p className="hint" style={{ margin: 0 }}>
+                {frames.length} frame tersedia. Klik gambar untuk memperbesar, atau coba langsung dengan kameramu.
+              </p>
+              <div className="browse">
+                {frames.map((f, i) => (
+                  <div key={f.id} className="browse-card">
+                    <button className="browse-open" onClick={() => setOpenFrame(i)} aria-label={`Perbesar frame ${f.name}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={f.src} alt="" loading="lazy" />
+                      <span className="browse-zoom" aria-hidden="true">⤢</span>
+                    </button>
+                    <span className="browse-name">{f.name}</span>
+                    <span className="browse-meta">{frameDetail(f)}</span>
+                    <button className="browse-cam" onClick={() => setTryOn(f)}>📷 Coba kamera</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
       </main>
+      {openFrame !== null && frames && (
+        <Lightbox
+          items={frameItems}
+          index={openFrame}
+          onIndex={setOpenFrame}
+          onClose={closeFrame}
+          actions={[
+            { label: '📷 Coba kamera', onClick: i => { setOpenFrame(null); setTryOn(frames[i]); } },
+            { label: 'Pakai frame ini →', onClick: i => pickFrame(frames[i]), primary: true },
+          ]}
+        />
+      )}
+      {tryOn && <FrameTryOn frame={tryOn} onClose={closeTryOn} onUse={() => pickFrame(tryOn)} />}
     </>
   );
 }
