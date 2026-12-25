@@ -88,7 +88,10 @@ h2{font-size:1.5rem}
 .frame-row>img,.frame-row>.frame-ph{width:150px;height:auto;max-height:320px;object-fit:contain;border:3px solid var(--k);background:var(--paper)}
 .frame-row>.frame-ph{height:200px}
 .frame-row-body{display:flex;flex-direction:column;gap:10px;min-width:0}
-@media(max-width:520px){.frame-row{grid-template-columns:1fr}.frame-row>img{width:100%;max-width:220px}}
+.frame-preview{display:flex;flex-direction:column;gap:8px;width:150px}
+.frame-preview img,.frame-preview .frame-ph{display:block;width:150px;height:auto;max-height:320px;object-fit:contain;border:3px solid var(--k);background:var(--paper)}
+.frame-preview .frame-ph{height:200px}
+@media(max-width:520px){.frame-row{grid-template-columns:1fr}.frame-row>img{width:100%;max-width:220px}.frame-preview,.frame-preview img{width:100%;max-width:220px}}
 .frame-meta{opacity:.7;font-size:.7rem}
 .booth-grid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px;align-items:start}
 .booth-main{display:flex;flex-direction:column;gap:16px}
@@ -235,3 +238,6 @@ a.chip{text-decoration:none;color:var(--k);display:inline-block}
 .tryon-stage canvas{display:block;max-width:100%;max-height:calc(100vh - 240px);width:auto;height:auto;border:3px solid var(--k);background:var(--paper)}
 .tryon-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;font-weight:700;text-transform:uppercase;background:rgba(255,255,255,.85)}
 .tryon-msg.error{background:var(--r);color:var(--w)}
+.frame-usage{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font:700 .8rem var(--mono)}
+.frame-usage b{color:var(--r)}
+.frame-usage .badge-deleted{color:var(--w);background:var(--k);padding:2px 8px}

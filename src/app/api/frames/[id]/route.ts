@@ -13,7 +13,22 @@ async function requireAdmin() {
   return null;
 }
 
-/** Admin: ubah nama / pilihan jumlah foto. */
+/** Satu frame (juga yang sudah dihapus) — dipakai hasil lama untuk merender ulang strip/GIF. */
+export async function GET(_req: Request, { params }: Ctx) {
+  const { id } = await params;
+  if (!UUID.test(id)) return notFound();
+  try {
+    await ensureSchema();
+    const sql = db();
+    const [row] = await sql<FrameRow[]>`SELECT ${sql.unsafe(FRAME_COLUMNS)} FROM frames WHERE id = ${id}`;
+    return row ? NextResponse.json(toFrame(row)) : notFound();
+  } catch (err) {
+    console.error('GET /api/frames/[id]', err);
+    return jsonError('Gagal memuat frame.', 500);
+  }
+}
+
+/** Admin: ubah nama / pilihan jumlah foto, atau pulihkan frame yang dihapus (`deleted: false`). */
 export async function PATCH(req: Request, { params }: Ctx) {
   const denied = await requireAdmin();
   if (denied) return denied;
@@ -34,6 +49,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       name = n;
     }
     let shots = toFrame(cur).shots;
+    if (body.deleted !== undefined && body.deleted !== false) return jsonError('Untuk menghapus, gunakan DELETE.');
     if (body.shots !== undefined) {
       const s = parseShots(body.shots, cur.holes.length);
       if (typeof s === 'string') return jsonError(s);
@@ -41,7 +57,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
 
     const [row] = await sql<FrameRow[]>`
-      UPDATE frames SET name = ${name}, shots = ${shots} WHERE id = ${id}
+      UPDATE frames SET name = ${name}, shots = ${shots},
+        deleted_at = ${body.deleted === false ? null : sql`deleted_at`}
+      WHERE id = ${id}
       RETURNING ${sql.unsafe(FRAME_COLUMNS)}
     `;
     return NextResponse.json(toFrame(row));
@@ -51,6 +69,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
 }
 
+/**
+ * Admin: hapus frame (soft delete). Frame hilang dari pilihan user,
+ * tapi hasil yang sudah memakainya tetap utuh dan masih bisa memuat gambar frame-nya.
+ */
 export async function DELETE(_req: Request, { params }: Ctx) {
   const denied = await requireAdmin();
   if (denied) return denied;
@@ -58,7 +80,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (!UUID.test(id)) return notFound();
   try {
     await ensureSchema();
-    const res = await db()`DELETE FROM frames WHERE id = ${id}`;
+    const res = await db()`UPDATE frames SET deleted_at = now() WHERE id = ${id} AND deleted_at IS NULL`;
     if (!res.count) return notFound();
     return new NextResponse(null, { status: 204 });
   } catch (err) {

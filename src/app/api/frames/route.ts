@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { currentUser, forbidden, jsonError as bad, unauthorized } from '@/lib/server/auth';
-import { FRAME_COLUMNS, parseName, parseShots, toFrame, type FrameRow } from '@/lib/server/frames';
+import { FRAME_COLUMNS, FRAME_COLUMNS_F, parseName, parseShots, toFrame, type FrameRow } from '@/lib/server/frames';
 import { db, ensureSchema } from '@/lib/server/sql';
 import { defaultShots, type Rect } from '@/lib/types';
 
@@ -10,11 +10,28 @@ const PNG_PREFIX = 'data:image/png;base64,';
 const MAX_BYTES = 3.5 * 1024 * 1024; // batas body Vercel 4.5MB, sisakan ruang base64
 const MAX_SIDE = 4000;
 
-export async function GET() {
+/**
+ * Publik: frame yang masih aktif.
+ * Admin dengan `?all=1`: termasuk yang sudah dihapus, plus jumlah hasil & user yang memakainya.
+ */
+export async function GET(req: Request) {
   try {
     await ensureSchema();
-    const rows = await db()<FrameRow[]>`
-      SELECT ${db().unsafe(FRAME_COLUMNS)} FROM frames ORDER BY created_at DESC
+    const sql = db();
+    if (new URL(req.url).searchParams.get('all') === '1') {
+      const user = await currentUser();
+      if (!user) return unauthorized();
+      if (user.role !== 'admin') return forbidden();
+      const rows = await sql<(FrameRow & { uses: number; users: number })[]>`
+        SELECT ${sql.unsafe(FRAME_COLUMNS_F)}, count(r.id)::int AS uses, count(DISTINCT r.user_id)::int AS users
+        FROM frames f LEFT JOIN results r ON r.frame = 'custom:' || f.id::text
+        GROUP BY f.id
+        ORDER BY f.deleted_at IS NOT NULL, f.created_at DESC
+      `;
+      return NextResponse.json(rows.map(r => ({ ...toFrame(r), uses: r.uses, users: r.users })));
+    }
+    const rows = await sql<FrameRow[]>`
+      SELECT ${sql.unsafe(FRAME_COLUMNS)} FROM frames WHERE deleted_at IS NULL ORDER BY created_at DESC
     `;
     return NextResponse.json(rows.map(toFrame));
   } catch (err) {

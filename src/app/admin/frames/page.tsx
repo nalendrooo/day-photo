@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AdminGate from '@/components/AdminGate';
+import FrameTryOn from '@/components/FrameTryOn';
 import Header from '@/components/Header';
+import Lightbox, { type LightboxItem } from '@/components/Lightbox';
 import { errorMessage } from '@/lib/api';
-import { createFrameDraft, listFrames, removeFrame, updateFrame, uploadFrame } from '@/lib/frame';
+import { createFrameDraft, listAllFrames, removeFrame, updateFrame, uploadFrame } from '@/lib/frame';
 import { renderStrip } from '@/lib/strip';
-import { shotChoices, type CustomFrame, type FrameDraft } from '@/lib/types';
+import { shotChoices, type AdminFrame, type CustomFrame, type FrameDraft } from '@/lib/types';
 
 /** Pratinjau frame dengan slot abu-abu (untuk draft maupun frame tersimpan). */
 function usePreview(frame: CustomFrame | null, count: number) {
@@ -18,6 +20,34 @@ function usePreview(frame: CustomFrame | null, count: number) {
     return () => { alive = false; };
   }, [frame, count]);
   return src;
+}
+
+/**
+ * Gambar pratinjau + alat uji: ⤢ perbesar (pratinjau slot & PNG asli) dan 📷 tes kamera di dalam frame.
+ * Dipakai untuk draft (sebelum disimpan) maupun frame tersimpan.
+ */
+function FramePreview({ frame, preview }: { frame: CustomFrame; preview: string | null }) {
+  const [zoom, setZoom] = useState<number | null>(null);
+  const [camera, setCamera] = useState(false);
+  const closeZoom = useCallback(() => setZoom(null), []);
+  const closeCamera = useCallback(() => setCamera(false), []);
+  const items = useMemo<LightboxItem[]>(() => [
+    ...(preview ? [{ src: preview, label: `${frame.name} · pratinjau slot`, detail: `${frame.holes.length} LUBANG` }] : []),
+    { src: frame.src, label: `${frame.name} · PNG asli`, detail: 'AREA BERGARIS = TRANSPARAN', checker: true },
+  ], [frame, preview]);
+
+  return (
+    <div className="frame-preview">
+      <button type="button" className="browse-open" onClick={() => setZoom(0)} aria-label={`Perbesar frame ${frame.name}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {preview ? <img src={preview} alt="" /> : <span className="frame-ph" />}
+        <span className="browse-zoom" aria-hidden="true">⤢</span>
+      </button>
+      <button type="button" className="browse-cam" onClick={() => setCamera(true)}>📷 Tes kamera</button>
+      {zoom !== null && <Lightbox items={items} index={zoom} onIndex={setZoom} onClose={closeZoom} actions={[{ label: '📷 Tes kamera', onClick: () => { setZoom(null); setCamera(true); } }]} />}
+      {camera && <FrameTryOn frame={frame} onClose={closeCamera} />}
+    </div>
+  );
 }
 
 function ShotPicker({ holes, value, onChange, disabled }: {
@@ -46,7 +76,7 @@ function shotHint(holes: number, shots: number[]) {
 }
 
 function FrameRow({ frame, onChange, onDelete }: {
-  frame: CustomFrame; onChange: (f: CustomFrame) => void; onDelete: () => void;
+  frame: AdminFrame; onChange: (f: CustomFrame) => void; onDelete: () => void;
 }) {
   const preview = usePreview(frame, frame.holes.length);
   const [busy, setBusy] = useState(false);
@@ -54,7 +84,7 @@ function FrameRow({ frame, onChange, onDelete }: {
   const [name, setName] = useState(frame.name);
   const nameChanged = name.trim() !== frame.name;
 
-  async function save(patch: { shots?: number[]; name?: string }) {
+  async function save(patch: { shots?: number[]; name?: string; deleted?: false }) {
     setBusy(true);
     setError(null);
     try {
@@ -68,8 +98,7 @@ function FrameRow({ frame, onChange, onDelete }: {
 
   return (
     <div className="frame-row">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {preview ? <img src={preview} alt="" /> : <span className="frame-ph" />}
+      <FramePreview frame={frame} preview={preview} />
       <div className="frame-row-body">
         <form
           className="name-row auth"
@@ -87,11 +116,22 @@ function FrameRow({ frame, onChange, onDelete }: {
           )}
         </form>
         <span className="muted">{frame.holes.length} LUBANG · {frame.width}×{frame.height}px</span>
+        <span className="frame-usage">
+          {frame.deleted && <b className="badge-deleted">DIHAPUS</b>}
+          DIPAKAI <b>{frame.uses}</b> HASIL · <b>{frame.users}</b> PENGGUNA
+        </span>
         <span className="label">Pilihan jumlah foto</span>
         <ShotPicker holes={frame.holes.length} value={frame.shots} onChange={shots => save({ shots })} disabled={busy} />
         <p className="hint">{shotHint(frame.holes.length, frame.shots)}</p>
         {error && <p className="error">{error}</p>}
-        <div><button className="btn danger" onClick={onDelete} disabled={busy}>Hapus frame</button></div>
+        {frame.deleted ? (
+          <>
+            <p className="hint">Tersembunyi dari user. Hasil lama yang memakai frame ini tetap utuh.</p>
+            <div><button className="btn" onClick={() => save({ deleted: false })} disabled={busy}>↺ Pulihkan frame</button></div>
+          </>
+        ) : (
+          <div><button className="btn danger" onClick={onDelete} disabled={busy}>Hapus frame</button></div>
+        )}
       </div>
     </div>
   );
@@ -102,7 +142,7 @@ export default function AdminFramesPage() {
 }
 
 function FramesManager() {
-  const [frames, setFrames] = useState<CustomFrame[] | null>(null);
+  const [frames, setFrames] = useState<AdminFrame[] | null>(null);
   const [draft, setDraft] = useState<FrameDraft | null>(null);
   const [name, setName] = useState('');
   const [shots, setShots] = useState<number[]>([]);
@@ -115,7 +155,7 @@ function FramesManager() {
   const draftPreview = usePreview(draftFrame, draft?.holes.length ?? 0);
 
   useEffect(() => {
-    listFrames().then(setFrames).catch(() => setFrames([]));
+    listAllFrames().then(setFrames).catch(() => setFrames([]));
   }, []);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -141,7 +181,7 @@ function FramesManager() {
     setError(null);
     try {
       const saved = await uploadFrame({ ...draft, name: name.trim(), shots });
-      setFrames(f => [saved, ...(f ?? [])]);
+      setFrames(f => [{ ...saved, uses: 0, users: 0 }, ...(f ?? [])]);
       setDraft(null);
     } catch (err) {
       setError(errorMessage(err, 'Gagal mengunggah frame.'));
@@ -150,11 +190,14 @@ function FramesManager() {
     }
   }
 
-  async function del(f: CustomFrame) {
-    if (!confirm(`Hapus frame "${f.name}" untuk semua user?`)) return;
+  async function del(f: AdminFrame) {
+    const used = f.uses ? `
+
+Dipakai ${f.uses} hasil dari ${f.users} pengguna — hasil tersebut tetap utuh.` : '';
+    if (!confirm(`Hapus frame "${f.name}"? Frame tidak bisa dipilih lagi untuk foto baru.${used}`)) return;
     try {
       await removeFrame(f.id);
-      setFrames(list => list?.filter(x => x.id !== f.id) ?? null);
+      setFrames(list => list?.map(x => (x.id === f.id ? { ...x, deleted: true } : x)) ?? null);
     } catch (err) {
       setError(errorMessage(err, 'Gagal menghapus frame.'));
     }
@@ -178,8 +221,7 @@ function FramesManager() {
           <input ref={fileRef} type="file" accept="image/png,image/webp" hidden onChange={onFile} />
           {draft && (
             <div className="frame-row">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {draftPreview ? <img src={draftPreview} alt="Pratinjau frame" /> : <span className="frame-ph" />}
+              {draftFrame && <FramePreview frame={draftFrame} preview={draftPreview} />}
               <div className="frame-row-body auth">
                 <label className="field">
                   <span className="label">Nama frame *</span>
@@ -208,19 +250,25 @@ function FramesManager() {
           {error && <p className="error">{error}</p>}
         </section>
 
-        <section className="card">
-          <h2>Frame tersimpan</h2>
-          {frames === null ? <div className="spinner" /> : frames.length === 0 ? (
-            <p className="muted">BELUM ADA FRAME.</p>
-          ) : frames.map(f => (
-            <FrameRow
-              key={f.id}
-              frame={f}
-              onChange={nf => setFrames(list => list?.map(x => (x.id === nf.id ? nf : x)) ?? null)}
-              onDelete={() => del(f)}
-            />
-          ))}
-        </section>
+        {[
+          { title: 'Frame aktif', list: frames?.filter(f => !f.deleted), empty: 'BELUM ADA FRAME.' },
+          { title: 'Frame dihapus', list: frames?.filter(f => f.deleted), empty: null },
+        ].map(({ title, list, empty }) => (list === undefined || list.length || empty) && (
+          <section className="card" key={title}>
+            <h2>{title}{list?.length ? ` (${list.length})` : ''}</h2>
+            {list === undefined ? <div className="spinner" /> : list.length === 0 ? (
+              <p className="muted">{empty}</p>
+            ) : list.map(f => (
+              <FrameRow
+                key={f.id}
+                frame={f}
+                // `deleted` ikut respons server (hilang bila dipulihkan); statistik pemakaian dipertahankan.
+                onChange={nf => setFrames(l => l?.map(x => (x.id === nf.id ? { ...nf, uses: x.uses, users: x.users } : x)) ?? null)}
+                onDelete={() => del(f)}
+              />
+            ))}
+          </section>
+        ))}
       </main>
     </>
   );

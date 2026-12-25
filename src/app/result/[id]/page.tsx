@@ -10,7 +10,7 @@ import LiveStrip from '@/components/LiveStrip';
 import { errorMessage } from '@/lib/api';
 import { useMe } from '@/lib/auth';
 import { downloadImage, downloadRemote, saveFile, type ImageFormat } from '@/lib/download';
-import { listFrames } from '@/lib/frame';
+import { getFrame, listFrames } from '@/lib/frame';
 import { makeFramedGif, makeGif } from '@/lib/gif';
 import { deleteResult, getResult, updateResult } from '@/lib/session';
 import { renderStrip } from '@/lib/strip';
@@ -27,7 +27,13 @@ export default function ResultPage() {
   const router = useRouter();
   const me = useMe();
   const [result, setResult] = useState<Result | null | undefined>(undefined);
-  const [customs, setCustoms] = useState<CustomFrame[]>([]);
+  const [active, setActive] = useState<CustomFrame[]>([]);
+  // Frame hasil ini dimuat terpisah: bisa saja sudah dihapus admin (soft delete) dan tak ada di daftar aktif.
+  const [ownFrame, setOwnFrame] = useState<CustomFrame | null>(null);
+  const customs = useMemo(
+    () => (ownFrame && !active.some(f => f.id === ownFrame.id) ? [...active, ownFrame] : active),
+    [active, ownFrame],
+  );
   // Dari booth: /result/<id>?live_gagal=<n> bila sebagian klip Live gagal diunggah.
   const [liveFailed, setLiveFailed] = useState(0);
   useEffect(() => {
@@ -46,9 +52,17 @@ export default function ResultPage() {
   useEffect(() => {
     let alive = true;
     getResult(id).then(r => { if (alive) setResult(r); }).catch(() => alive && setResult(null));
-    listFrames().then(l => { if (alive) setCustoms(l); }).catch(() => {});
+    listFrames().then(l => { if (alive) setActive(l); }).catch(() => {});
     return () => { alive = false; };
   }, [id]);
+
+  const frameId = result?.frame.slice('custom:'.length);
+  useEffect(() => {
+    if (!frameId) return;
+    let alive = true;
+    getFrame(frameId).then(f => { if (alive) setOwnFrame(f); }).catch(() => {});
+    return () => { alive = false; };
+  }, [frameId]);
 
   const viewItems = useMemo<LightboxItem[]>(() => {
     if (!result) return [];
@@ -69,7 +83,7 @@ export default function ResultPage() {
   const [gifs, setGifs] = useState<{ framed?: string | null; photos?: string | null }>({});
   const photosKey = result?.photos.join('|') ?? '';
   const filterCss = result ? FILTERS.find(f => f.id === result.filter)?.css ?? 'none' : 'none';
-  // Frame hasil ini (null bila sudah dihapus admin → GIF dalam frame tidak tersedia).
+  // Frame hasil ini (termasuk yang sudah dihapus admin; null selama masih dimuat).
   const resultFrame = (result && customs.find(f => frameRef(f) === result.frame)) || null;
 
   useEffect(() => {
@@ -143,8 +157,8 @@ export default function ResultPage() {
   /** Render ulang strip di browser lalu simpan ke server. */
   async function restyle(r: Result, patch: { frame?: FrameRef; filter?: FilterId }) {
     const filter = patch.filter ?? r.filter;
-    // Frame lama sudah dihapus admin → pakai frame pertama yang masih ada.
-    const frame = customs.find(f => frameRef(f) === (patch.frame ?? r.frame)) ?? customs[0];
+    // Frame lama tetap boleh dipakai walau sudah dihapus admin; bila tak bisa dimuat, pakai frame aktif pertama.
+    const frame = customs.find(f => frameRef(f) === (patch.frame ?? r.frame)) ?? active[0];
     if (!frame) throw new Error('Tidak ada frame tersedia.');
     const strip = await renderStrip(r.photos, frame, filter);
     setResult(await updateResult(r.id, { frame: frameRef(frame), filter, strip }));
@@ -343,9 +357,9 @@ export default function ResultPage() {
                       className={result.frame === frameRef(f) ? 'chip active' : 'chip'}
                       onClick={() => change({ frame: frameRef(f) })}
                       disabled={busy}
-                      title={`${f.name} · ${f.holes.length} lubang`}
+                      title={f.deleted ? `${f.name} · sudah tidak tersedia untuk foto baru` : `${f.name} · ${f.holes.length} lubang`}
                     >
-                      {f.name}
+                      {f.name}{f.deleted && ' (lama)'}
                     </button>
                   ))}
                   {isAdmin && <Link href="/admin/frames" className="chip add">⚙ Kelola frame</Link>}

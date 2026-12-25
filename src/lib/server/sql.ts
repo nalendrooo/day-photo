@@ -38,6 +38,8 @@ const SCHEMA = [
   )`,
   // Pilihan jumlah foto per frame (mis. {3,6}); NULL = default (isi semua lubang).
   `ALTER TABLE frames ADD COLUMN IF NOT EXISTS shots integer[]`,
+  // Soft delete: frame disembunyikan dari pilihan, tapi hasil lama tetap bisa memuat gambarnya.
+  `ALTER TABLE frames ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
   `CREATE TABLE IF NOT EXISTS results (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

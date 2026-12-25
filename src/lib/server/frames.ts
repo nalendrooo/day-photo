@@ -1,4 +1,5 @@
 import 'server-only';
+import type postgres from 'postgres';
 import { defaultShots, MAX_SHOTS, type CustomFrame, type Rect } from '@/lib/types';
 
 export type FrameRow = {
@@ -9,9 +10,12 @@ export type FrameRow = {
   holes: Rect[];
   shots: number[] | null;
   created_at: Date;
+  deleted_at: Date | null;
 };
 
-export const FRAME_COLUMNS = 'id, name, width, height, holes, shots, created_at';
+export const FRAME_COLUMNS = 'id, name, width, height, holes, shots, created_at, deleted_at';
+/** Sama, dengan alias tabel `f.` (untuk query yang join ke tabel lain). */
+export const FRAME_COLUMNS_F = FRAME_COLUMNS.split(', ').map(c => `f.${c}`).join(', ');
 
 export const toFrame = (r: FrameRow): CustomFrame => ({
   id: r.id,
@@ -22,7 +26,14 @@ export const toFrame = (r: FrameRow): CustomFrame => ({
   shots: r.shots?.length ? r.shots : defaultShots(r.holes.length),
   src: `/api/frames/${r.id}/image`,
   at: new Date(r.created_at).getTime(),
+  ...(r.deleted_at ? { deleted: true } : {}),
 });
+
+/** Frame boleh dipakai untuk hasil baru: ada dan belum dihapus. `ref` sudah lolos validFrame (custom:<uuid>). */
+export async function frameUsable(sql: postgres.Sql, ref: string): Promise<boolean> {
+  const [row] = await sql`SELECT 1 FROM frames WHERE id = ${ref.slice('custom:'.length)} AND deleted_at IS NULL`;
+  return !!row;
+}
 
 /** Validasi pilihan jumlah foto: bilangan bulat unik 1..min(lubang, MAX_SHOTS), minimal satu. */
 export function parseShots(v: unknown, holes: number): number[] | string {

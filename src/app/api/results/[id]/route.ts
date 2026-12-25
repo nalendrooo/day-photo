@@ -1,6 +1,7 @@
 import { del } from '@vercel/blob';
 import { NextResponse } from 'next/server';
 import { canView, currentUser, jsonError, unauthorized } from '@/lib/server/auth';
+import { frameUsable } from '@/lib/server/frames';
 import { clipUrls, decodeJpeg, toResult, validFilter, validFrame, type ResultRow } from '@/lib/server/results';
 import { db, ensureSchema, UUID } from '@/lib/server/sql';
 
@@ -55,6 +56,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
   try {
     const row = await load(id);
     if (!row || row.user_id !== user.id) return notFound();
+    // Frame lama (meski sudah dihapus) boleh tetap dipakai; ganti ke frame lain hanya ke yang masih aktif.
+    if (frame !== undefined && frame !== row.frame && !(await frameUsable(db(), frame as string))) {
+      return jsonError('Frame sudah tidak tersedia. Pilih frame lain.');
+    }
     await db().begin(async tx => {
       await tx`
         UPDATE results SET

@@ -1,5 +1,5 @@
 import { api } from './api';
-import type { CustomFrame, FrameDraft, Rect } from './types';
+import type { AdminFrame, CustomFrame, FrameDraft, Rect } from './types';
 
 const MAX_W = 1200;
 const MAX_H = 3600;
@@ -108,10 +108,16 @@ export async function createFrameDraft(file: File): Promise<FrameDraft> {
 
 export const listFrames = () => api<CustomFrame[]>('/api/frames');
 
+/** Admin: semua frame termasuk yang dihapus, dengan jumlah pemakaian. */
+export const listAllFrames = () => api<AdminFrame[]>('/api/frames?all=1');
+
+/** Satu frame, juga yang sudah dihapus (untuk hasil lama). */
+export const getFrame = (id: string) => api<CustomFrame>(`/api/frames/${id}`);
+
 export const uploadFrame = (draft: FrameDraft & { shots: number[] }) =>
   api<CustomFrame>('/api/frames', { method: 'POST', json: draft });
 
-export const updateFrame = (id: string, patch: { name?: string; shots?: number[] }) =>
+export const updateFrame = (id: string, patch: { name?: string; shots?: number[]; deleted?: false }) =>
   api<CustomFrame>(`/api/frames/${id}`, { method: 'PATCH', json: patch });
 
 export const removeFrame = (id: string) => api<void>(`/api/frames/${id}`, { method: 'DELETE' });

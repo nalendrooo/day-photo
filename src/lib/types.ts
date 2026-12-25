@@ -42,7 +42,11 @@ export type CustomFrame = {
   holes: Rect[]; // area transparan untuk foto (px gambar asli), urut atas→bawah
   shots: number[]; // pilihan jumlah foto yang boleh dipakai user, mis. [3, 6]
   at: number;
+  /** Sudah dihapus admin (soft delete): tidak bisa dipilih lagi, tapi hasil lama tetap memakainya. */
+  deleted?: boolean;
 };
+/** Frame + statistik pemakaian, untuk halaman admin. */
+export type AdminFrame = CustomFrame & { uses: number; users: number };
 /** Frame hasil olahan di browser, belum disimpan ke database. */
 export type FrameDraft = Omit<CustomFrame, 'id' | 'at' | 'shots'>;
 export type Filter = { id: FilterId; name: string; css: string };

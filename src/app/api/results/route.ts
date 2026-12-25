@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { currentUser, jsonError, unauthorized } from '@/lib/server/auth';
+import { frameUsable } from '@/lib/server/frames';
 import { decodeJpeg, MAX_PHOTOS, toSummary, validFilter, validFrame, type ResultRow } from '@/lib/server/results';
 import { db, ensureSchema } from '@/lib/server/sql';
 
@@ -44,6 +45,7 @@ export async function POST(req: Request) {
 
   try {
     await ensureSchema();
+    if (!(await frameUsable(db(), frame))) return jsonError('Frame sudah tidak tersedia. Pilih frame lain.');
     const id = await db().begin(async tx => {
       const [row] = await tx<{ id: string }[]>`
         INSERT INTO results (user_id, frame, filter, photo_count)

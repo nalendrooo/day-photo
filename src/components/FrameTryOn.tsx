@@ -7,7 +7,8 @@ import type { CustomFrame } from '@/lib/types';
 type Props = {
   frame: CustomFrame;
   onClose: () => void;
-  onUse: () => void;
+  /** Tanpa `onUse` (mis. di halaman admin) tombol "Pakai frame ini" disembunyikan. */
+  onUse?: () => void;
 };
 
 const MAX_W = 600;
@@ -91,7 +92,7 @@ export default function FrameTryOn({ frame, onClose, onUse }: Props) {
         <p className="hint" style={{ margin: 0, textAlign: 'center' }}>Hanya pratinjau — tidak ada foto yang diambil atau diunggah.</p>
         <div className="row center">
           <button className="btn" onClick={onClose}>Tutup</button>
-          <button className="btn primary" onClick={onUse}>Pakai frame ini →</button>
+          {onUse && <button className="btn primary" onClick={onUse}>Pakai frame ini →</button>}
         </div>
       </div>
     </div>
