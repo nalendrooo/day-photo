@@ -230,7 +230,7 @@ export default function ResultPage() {
                 ))}
               </div>
               <span className="hint" style={{ margin: 0 }}>
-                {format === 'png' ? 'PNG: kualitas penuh tanpa kompresi, file lebih besar.' : 'JPG: file lebih kecil.'} Berlaku untuk strip & foto satuan.
+                {format === 'png' ? 'PNG: kualitas penuh, latar di sekitar frame transparan, file lebih besar.' : 'JPG: file lebih kecil, latar putih (JPG tidak mendukung transparansi).'} Berlaku untuk strip & foto satuan.
               </span>
             </div>
             <section className="card">

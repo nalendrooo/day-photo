@@ -73,8 +73,11 @@ export async function renderStrip(photos: string[], frame: CustomFrame, filterId
   canvas.width = frame.width;
   canvas.height = frame.height;
   const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, frame.width, frame.height);
+  // JPEG tidak punya transparansi → latar putih. PNG: area di luar frame dibiarkan transparan.
+  if (opts.format !== 'png') {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, frame.width, frame.height);
+  }
 
   const imgs = await Promise.all(photos.map(loadImg));
   const map = photoMap(frame.holes, count);
