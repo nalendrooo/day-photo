@@ -64,15 +64,18 @@ export default function ResultPage() {
     return () => { alive = false; };
   }, [frameId]);
 
+  // Pratinjau PNG (latar transparan) saat format PNG dipilih; null = tampilkan strip JPG tersimpan.
+  const [pngStrip, setPngStrip] = useState<string | null>(null);
+
   const viewItems = useMemo<LightboxItem[]>(() => {
     if (!result) return [];
     const filter = FILTERS.find(f => f.id === result.filter)?.css ?? 'none';
-    const base = `dayphoto-${result.id.slice(0, 8)}`;
+    const base = `ddaysbooth-${result.id.slice(0, 8)}`;
     return [
-      { src: result.strip, label: 'Strip', download: `${base}-strip` },
+      { src: pngStrip ?? result.strip, label: 'Strip', download: `${base}-strip`, checker: !!pngStrip },
       ...result.photos.map((src, i) => ({ src, label: `Foto ${i + 1}`, filter, download: `${base}-foto-${i + 1}` })),
     ];
-  }, [result]);
+  }, [result, pngStrip]);
 
   const [downloading, setDownloading] = useState(false);
   const [format, setFormat] = useState<ImageFormat>('jpg');
@@ -85,6 +88,16 @@ export default function ResultPage() {
   const filterCss = result ? FILTERS.find(f => f.id === result.filter)?.css ?? 'none' : 'none';
   // Frame hasil ini (termasuk yang sudah dihapus admin; null selama masih dimuat).
   const resultFrame = (result && customs.find(f => frameRef(f) === result.frame)) || null;
+
+  useEffect(() => {
+    if (format !== 'png' || !result || !resultFrame) { setPngStrip(null); return; }
+    let alive = true;
+    renderStrip(result.photos, resultFrame, result.filter, { format: 'png' })
+      .then(src => { if (alive) setPngStrip(src); })
+      .catch(() => alive && setPngStrip(null));
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [format, photosKey, result?.filter, result?.strip, resultFrame]);
 
   useEffect(() => {
     const photos = photosKey ? photosKey.split('|') : [];
@@ -115,6 +128,7 @@ export default function ResultPage() {
   async function saveItem(it: LightboxItem) {
     const frame = result && customs.find(f => frameRef(f) === result.frame);
     if (it === viewItems[0] && format === 'png' && result && frame) {
+      if (pngStrip) return saveFile(pngStrip, `${it.download}.png`);
       const png = await renderStrip(result.photos, frame, result.filter, { format: 'png' });
       return saveFile(png, `${it.download}.png`);
     }
@@ -125,7 +139,7 @@ export default function ResultPage() {
     const url = result?.clips[i];
     if (!url) return;
     const ext = url.split('?')[0].endsWith('.mp4') ? 'mp4' : 'webm';
-    downloadRemote(url, `dayphoto-${result.id.slice(0, 8)}-live-${i + 1}.${ext}`)
+    downloadRemote(url, `ddaysbooth-${result.id.slice(0, 8)}-live-${i + 1}.${ext}`)
       .catch(() => setError(`Gagal mengunduh Live foto ${i + 1}.`));
   }
 
@@ -186,7 +200,7 @@ export default function ResultPage() {
   }
 
   async function nativeShare() {
-    try { await navigator.share({ title: 'Strip foto Day Photo', url: shareUrl }); } catch { /* dibatalkan */ }
+    try { await navigator.share({ title: 'Strip foto ddaysbooth', url: shareUrl }); } catch { /* dibatalkan */ }
   }
 
   const download = () => viewItems[0] && downloadItem(viewItems[0]);
@@ -214,7 +228,7 @@ export default function ResultPage() {
             )}
             <button className="strip-btn" onClick={() => setOpen(0)} aria-label="Perbesar strip foto" title="Perbesar">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="strip" src={result.strip} alt="Hasil strip foto" style={{ opacity: busy ? 0.5 : 1 }} />
+              <img className={pngStrip ? 'strip checker' : 'strip'} src={pngStrip ?? result.strip} alt="Hasil strip foto" style={{ opacity: busy ? 0.5 : 1 }} />
               <span className="expand" aria-hidden="true">⤢</span>
             </button>
             <div className="row center">
@@ -276,7 +290,7 @@ export default function ResultPage() {
                     clips={result.clips}
                     frame={resultFrame}
                     filter={filterCss}
-                    baseName={`dayphoto-${result.id.slice(0, 8)}`}
+                    baseName={`ddaysbooth-${result.id.slice(0, 8)}`}
                   />
                 ) : (
                   <p className="muted">FRAME HASIL INI SUDAH DIHAPUS — LIVE STRIP TIDAK TERSEDIA.</p>
@@ -303,7 +317,7 @@ export default function ResultPage() {
                         <button
                           className="btn primary"
                           disabled={!url}
-                          onClick={() => url && saveFile(url, `dayphoto-${result.id.slice(0, 8)}${key === 'framed' ? '-frame' : ''}.gif`)}
+                          onClick={() => url && saveFile(url, `ddaysbooth-${result.id.slice(0, 8)}${key === 'framed' ? '-frame' : ''}.gif`)}
                         >
                           Unduh GIF ↓
                         </button>

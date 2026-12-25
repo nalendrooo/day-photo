@@ -8,7 +8,9 @@ import Lightbox, { type LightboxItem } from '@/components/Lightbox';
 import { errorMessage } from '@/lib/api';
 import { createFrameDraft, listAllFrames, removeFrame, updateFrame, uploadFrame } from '@/lib/frame';
 import { renderStrip } from '@/lib/strip';
-import { shotChoices, type AdminFrame, type CustomFrame, type FrameDraft } from '@/lib/types';
+import { groupFrames, shotChoices, type AdminFrame, type CustomFrame, type FrameDraft } from '@/lib/types';
+
+const GROUP_LIST_ID = 'frame-groups';
 
 /** Pratinjau frame dengan slot abu-abu (untuk draft maupun frame tersimpan). */
 function usePreview(frame: CustomFrame | null, count: number) {
@@ -82,15 +84,19 @@ function FrameRow({ frame, onChange, onDelete }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(frame.name);
+  const [group, setGroup] = useState(frame.group ?? '');
   const nameChanged = name.trim() !== frame.name;
+  const groupChanged = group.trim() !== (frame.group ?? '');
+  const infoChanged = nameChanged || groupChanged;
 
-  async function save(patch: { shots?: number[]; name?: string; deleted?: false }) {
+  async function save(patch: { shots?: number[]; name?: string; group?: string | null; deleted?: false }) {
     setBusy(true);
     setError(null);
     try {
       const updated = await updateFrame(frame.id, patch);
       onChange(updated);
       setName(updated.name);
+      setGroup(updated.group ?? '');
     }
     catch (err) { setError(errorMessage(err, 'Gagal menyimpan.')); }
     finally { setBusy(false); }
@@ -102,16 +108,20 @@ function FrameRow({ frame, onChange, onDelete }: {
       <div className="frame-row-body">
         <form
           className="name-row auth"
-          onSubmit={e => { e.preventDefault(); if (nameChanged && name.trim()) save({ name: name.trim() }); }}
+          onSubmit={e => { e.preventDefault(); if (infoChanged && name.trim()) save({ name: name.trim(), group: group.trim() || null }); }}
         >
           <label className="field">
             <span className="label">Nama frame</span>
             <input value={name} onChange={e => setName(e.target.value)} maxLength={40} required disabled={busy} />
           </label>
-          {nameChanged && (
+          <label className="field">
+            <span className="label">Grup</span>
+            <input value={group} onChange={e => setGroup(e.target.value)} maxLength={30} list={GROUP_LIST_ID} placeholder="Tanpa grup (Lainnya)" disabled={busy} />
+          </label>
+          {infoChanged && (
             <div className="row">
-              <button className="btn primary" type="submit" disabled={busy || !name.trim()}>Simpan nama</button>
-              <button className="btn" type="button" onClick={() => setName(frame.name)} disabled={busy}>Batal</button>
+              <button className="btn primary" type="submit" disabled={busy || !name.trim()}>Simpan</button>
+              <button className="btn" type="button" onClick={() => { setName(frame.name); setGroup(frame.group ?? ''); }} disabled={busy}>Batal</button>
             </div>
           )}
         </form>
@@ -145,13 +155,16 @@ function FramesManager() {
   const [frames, setFrames] = useState<AdminFrame[] | null>(null);
   const [draft, setDraft] = useState<FrameDraft | null>(null);
   const [name, setName] = useState('');
+  const [group, setGroup] = useState('');
   const [shots, setShots] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   // Harus stabil antar-render agar pratinjau tidak dirender ulang terus-menerus.
-  const draftFrame = useMemo<CustomFrame | null>(() => draft && { ...draft, id: 'draft', at: 0, shots: [] }, [draft]);
+  const draftFrame = useMemo<CustomFrame | null>(() => draft && { ...draft, id: 'draft', at: 0, shots: [], group: null }, [draft]);
+  // Saran grup = grup yang sudah dipakai frame lain.
+  const groups = useMemo(() => [...new Set((frames ?? []).map(f => f.group).filter((g): g is string => !!g))].sort(), [frames]);
   const draftPreview = usePreview(draftFrame, draft?.holes.length ?? 0);
 
   useEffect(() => {
@@ -180,7 +193,7 @@ function FramesManager() {
     setBusy(true);
     setError(null);
     try {
-      const saved = await uploadFrame({ ...draft, name: name.trim(), shots });
+      const saved = await uploadFrame({ ...draft, name: name.trim(), group: group.trim() || null, shots });
       setFrames(f => [{ ...saved, uses: 0, users: 0 }, ...(f ?? [])]);
       setDraft(null);
     } catch (err) {
@@ -234,6 +247,10 @@ Dipakai ${f.uses} hasil dari ${f.users} pengguna — hasil tersebut tetap utuh.`
                     required
                   />
                 </label>
+                <label className="field">
+                  <span className="label">Grup</span>
+                  <input value={group} onChange={e => setGroup(e.target.value)} maxLength={30} list={GROUP_LIST_ID} placeholder="mis. Ulang tahun · kosong = Lainnya" />
+                </label>
                 <span className="muted">{draft.holes.length} LUBANG TERDETEKSI · {draft.width}×{draft.height}px</span>
                 <span className="label">User boleh memilih</span>
                 <ShotPicker holes={draft.holes.length} value={shots} onChange={setShots} disabled={busy} />
@@ -258,17 +275,25 @@ Dipakai ${f.uses} hasil dari ${f.users} pengguna — hasil tersebut tetap utuh.`
             <h2>{title}{list?.length ? ` (${list.length})` : ''}</h2>
             {list === undefined ? <div className="spinner" /> : list.length === 0 ? (
               <p className="muted">{empty}</p>
-            ) : list.map(f => (
-              <FrameRow
-                key={f.id}
-                frame={f}
-                // `deleted` ikut respons server (hilang bila dipulihkan); statistik pemakaian dipertahankan.
-                onChange={nf => setFrames(l => l?.map(x => (x.id === nf.id ? { ...nf, uses: x.uses, users: x.users } : x)) ?? null)}
-                onDelete={() => del(f)}
-              />
+            ) : groupFrames(list).map(g => (
+              <div key={g.group} className="frame-group">
+                <h3 className="frame-group-title">{g.group} <small>({g.frames.length})</small></h3>
+                {g.frames.map(f => (
+                  <FrameRow
+                    key={f.id}
+                    frame={f}
+                    // `deleted` ikut respons server (hilang bila dipulihkan); statistik pemakaian dipertahankan.
+                    onChange={nf => setFrames(l => l?.map(x => (x.id === nf.id ? { ...nf, uses: x.uses, users: x.users } : x)) ?? null)}
+                    onDelete={() => del(f)}
+                  />
+                ))}
+              </div>
             ))}
           </section>
         ))}
+        <datalist id={GROUP_LIST_ID}>
+          {groups.map(g => <option key={g} value={g} />)}
+        </datalist>
       </main>
     </>
   );

@@ -9,7 +9,7 @@ import Lightbox, { type LightboxItem } from '@/components/Lightbox';
 import { useMe } from '@/lib/auth';
 import { listFrames } from '@/lib/frame';
 import { listResults } from '@/lib/session';
-import type { CustomFrame, ResultSummary } from '@/lib/types';
+import { groupFrames, type CustomFrame, type ResultSummary } from '@/lib/types';
 
 const frameDetail = (f: CustomFrame) => `${f.shots.join(' / ')} FOTO · ${f.holes.length} LUBANG`;
 
@@ -18,6 +18,7 @@ export default function Home() {
   const me = useMe();
   const [history, setHistory] = useState<ResultSummary[] | null>(null);
   const [frames, setFrames] = useState<CustomFrame[] | null>(null);
+  const groupCount = useMemo(() => new Set((frames ?? []).map(f => f.group || '')).size, [frames]);
 
   useEffect(() => {
     if (me) listResults().then(setHistory).catch(() => setHistory([]));
@@ -56,6 +57,8 @@ export default function Home() {
       <Header tag="v1.1" />
       <main className="wrap">
         <section className="hero">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="hero-logo" src="/assets/logo-ddaysbooth-susun.svg" alt="ddaysbooth" width={570} height={360} />
           <h1>JEPRET.<br />CETAK.<br />SELESAI.</h1>
           <p>Photobooth mentah di browser. Pilih frame, jepret atau unggah foto, unduh stripnya, bagikan link-nya.</p>
           <div className="row">
@@ -65,7 +68,7 @@ export default function Home() {
             <Link href="/booth" className="btn" onClick={e => { if (needLogin('/booth')) e.preventDefault(); }}>
               Unggah foto
             </Link>
-            <Link href="/hasil" className="btn">Contoh hasil</Link>
+            {me?.role === 'admin' && <Link href="/hasil" className="btn">Contoh hasil</Link>}
           </div>
         </section>
 
@@ -105,8 +108,11 @@ export default function Home() {
               <p className="hint" style={{ margin: 0 }}>
                 {frames.length} frame tersedia. Klik gambar untuk memperbesar, atau coba langsung dengan kameramu.
               </p>
+              {groupFrames(frames).map(g => (
+              <div key={g.group} className="frame-group">
+              {groupCount > 1 && <h3 className="frame-group-title">{g.group} <small>({g.frames.length})</small></h3>}
               <div className="browse">
-                {frames.map((f, i) => (
+                {g.frames.map(f => { const i = frames.indexOf(f); return (
                   <div key={f.id} className="browse-card">
                     <button className="browse-open" onClick={() => setOpenFrame(i)} aria-label={`Perbesar frame ${f.name}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -117,8 +123,10 @@ export default function Home() {
                     <span className="browse-meta">{frameDetail(f)}</span>
                     <button className="browse-cam" onClick={() => setTryOn(f)}>📷 Coba kamera</button>
                   </div>
-                ))}
+                ); })}
               </div>
+              </div>
+              ))}
             </>
           )}
         </section>

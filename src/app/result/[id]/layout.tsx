@@ -9,17 +9,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shared = await loadShared(id).catch(() => null);
   if (!shared) {
     return {
-      title: 'Hasil foto — Day Photo',
+      title: 'Hasil foto — ddaysbooth',
       description: 'Hasil ini privat atau tidak ditemukan.',
       robots: { index: false },
     };
   }
-  const title = `Strip foto @${shared.username} — Day Photo`;
-  const description = `${shared.photoCount} foto dari photobooth Day Photo. Lihat & unduh stripnya di sini.`;
+  const title = `Strip foto @${shared.username} — ddaysbooth`;
+  const description = `${shared.photoCount} foto dari photobooth ddaysbooth. Lihat & unduh stripnya di sini.`;
   return {
     title,
     description,
-    openGraph: { type: 'website', siteName: 'Day Photo', title, description },
+    openGraph: { type: 'website', siteName: 'ddaysbooth', title, description },
     twitter: { card: 'summary_large_image', title, description },
   };
 }

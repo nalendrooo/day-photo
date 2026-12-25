@@ -122,10 +122,10 @@ export const listAllFrames = () => api<AdminFrame[]>('/api/frames?all=1');
 /** Satu frame, juga yang sudah dihapus (untuk hasil lama). */
 export const getFrame = (id: string) => api<CustomFrame>(`/api/frames/${id}`);
 
-export const uploadFrame = (draft: FrameDraft & { shots: number[] }) =>
+export const uploadFrame = (draft: FrameDraft & { shots: number[]; group: string | null }) =>
   api<CustomFrame>('/api/frames', { method: 'POST', json: draft });
 
-export const updateFrame = (id: string, patch: { name?: string; shots?: number[]; deleted?: false }) =>
+export const updateFrame = (id: string, patch: { name?: string; group?: string | null; shots?: number[]; deleted?: false }) =>
   api<CustomFrame>(`/api/frames/${id}`, { method: 'PATCH', json: patch });
 
 export const removeFrame = (id: string) => api<void>(`/api/frames/${id}`, { method: 'DELETE' });

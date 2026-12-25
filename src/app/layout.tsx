@@ -6,10 +6,13 @@ const siteUrl = process.env.SITE_URL;
 
 export const metadata: Metadata = {
   ...(siteUrl ? { metadataBase: new URL(siteUrl) } : {}),
-  title: 'Day Photo — Photobooth',
+  title: 'ddaysbooth — Photobooth',
   description: 'Photobooth brutalist di browser — jepret, cetak strip, simpan, dan bagikan.',
-  icons: { icon: '/assets/favicon.svg' },
-  openGraph: { type: 'website', siteName: 'Day Photo' },
+  icons: {
+    icon: { url: '/assets/logo-ddaysbooth-susun.svg', type: 'image/svg+xml' },
+    apple: '/assets/apple-touch-icon.png',
+  },
+  openGraph: { type: 'website', siteName: 'ddaysbooth' },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

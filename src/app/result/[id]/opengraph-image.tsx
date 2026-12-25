@@ -1,7 +1,8 @@
 import { ImageResponse } from 'next/og';
+import { LOGO_DATA_URI } from '@/lib/brand';
 import { loadShared } from '@/lib/server/share';
 
-export const alt = 'Strip foto Day Photo';
+export const alt = 'Strip foto ddaysbooth';
 // 768×403 (1.91:1, desain dasar 1200×630 × k): PNG ±300 KB, aman di bawah batas ±600 KB WhatsApp.
 const k = 0.64;
 export const size = { width: 768, height: 403 };
@@ -19,9 +20,8 @@ export default async function Image({ params }: Props) {
     (
       <div style={{ width: '100%', height: '100%', display: 'flex', background: '#f2f0e6', border: `${16*k}px solid #000` }}>
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: `0 ${56*k}px`, gap: 24*k }}>
-          <div style={{ display: 'flex', alignSelf: 'flex-start', background: '#000', color: '#ffe600', fontSize: 40*k, fontWeight: 700, padding: `${8*k}px ${20*k}px` }}>
-            DAY PHOTO
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text */}
+          <img src={LOGO_DATA_URI} width={380 * k} height={(380 * 218) / 996 * k} />
           <div style={{ display: 'flex', flexDirection: 'column', fontSize: 84*k, fontWeight: 700, lineHeight: 0.95, letterSpacing: -2*k }}>
             <span>JEPRET.</span>
             <span>CETAK.</span>

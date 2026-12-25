@@ -37,7 +37,7 @@ export async function makeGif(photos: string[], { filter = 'none', delay = 600 }
 
     // Label brutalist kecil: merek + nomor foto.
     ctx.font = '900 18px "Arial Black", Impact, sans-serif';
-    const label = `DAY PHOTO  ${i + 1}/${imgs.length}`;
+    const label = `DDAYSBOOTH  ${i + 1}/${imgs.length}`;
     const tw = ctx.measureText(label).width;
     ctx.fillStyle = '#000';
     ctx.fillRect(14, H - 44, tw + 24, 32);

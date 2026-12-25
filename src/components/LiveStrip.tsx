@@ -14,8 +14,9 @@ type Props = {
   baseName: string;
 };
 
-const MAX_W = 540;
-const MAX_H = 1400;
+// Resolusi kanvas = resolusi video unduhan (tampilan di layar dikecilkan lewat CSS).
+const MAX_W = 1080;
+const MAX_H = 2400;
 const RECORD_MS = 3200; // ±panjang satu klip Live
 
 const loadImg = (src: string) =>
@@ -42,8 +43,9 @@ export default function LiveStrip({ photos, clips, frame, filter, baseName }: Pr
     let alive = true;
     let raf = 0;
     const s = Math.min(1, MAX_W / frame.width, MAX_H / frame.height);
-    canvas.width = Math.round(frame.width * s);
-    canvas.height = Math.round(frame.height * s);
+    // Dimensi genap: wajib untuk encoder H.264 (mp4).
+    canvas.width = Math.round((frame.width * s) / 2) * 2;
+    canvas.height = Math.round((frame.height * s) / 2) * 2;
     const ctx = canvas.getContext('2d')!;
     const map = photoMap(frame.holes, photos.length);
 

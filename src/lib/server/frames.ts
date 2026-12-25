@@ -11,15 +11,17 @@ export type FrameRow = {
   shots: number[] | null;
   created_at: Date;
   deleted_at: Date | null;
+  group_name: string | null;
 };
 
-export const FRAME_COLUMNS = 'id, name, width, height, holes, shots, created_at, deleted_at';
+export const FRAME_COLUMNS = 'id, name, width, height, holes, shots, created_at, deleted_at, group_name';
 /** Sama, dengan alias tabel `f.` (untuk query yang join ke tabel lain). */
 export const FRAME_COLUMNS_F = FRAME_COLUMNS.split(', ').map(c => `f.${c}`).join(', ');
 
 export const toFrame = (r: FrameRow): CustomFrame => ({
   id: r.id,
   name: r.name,
+  group: r.group_name,
   width: r.width,
   height: r.height,
   holes: r.holes,
@@ -44,6 +46,15 @@ export function parseShots(v: unknown, holes: number): number[] | string {
     return `Jumlah foto harus 1–${max} (frame ini punya ${holes} lubang).`;
   }
   return (out as number[]).sort((a, b) => a - b);
+}
+
+/** Grup frame: teks ≤ 30 karakter; kosong/null = tanpa grup. `undefined` = tidak valid. */
+export function parseGroup(v: unknown): string | null | undefined {
+  if (v === null || v === undefined) return null;
+  if (typeof v !== 'string') return undefined;
+  const g = v.trim().replace(/\s+/g, ' ');
+  if (!g) return null;
+  return g.length <= 30 ? g : undefined;
 }
 
 export function parseName(v: unknown): string | null {

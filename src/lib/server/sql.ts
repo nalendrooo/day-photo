@@ -40,6 +40,8 @@ const SCHEMA = [
   `ALTER TABLE frames ADD COLUMN IF NOT EXISTS shots integer[]`,
   // Soft delete: frame disembunyikan dari pilihan, tapi hasil lama tetap bisa memuat gambarnya.
   `ALTER TABLE frames ADD COLUMN IF NOT EXISTS deleted_at timestamptz`,
+  // Grup frame (mis. "Ulang tahun"), untuk mengelompokkan pilihan frame. NULL = "Lainnya".
+  `ALTER TABLE frames ADD COLUMN IF NOT EXISTS group_name text`,
   `CREATE TABLE IF NOT EXISTS results (
     id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

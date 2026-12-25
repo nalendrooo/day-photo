@@ -24,8 +24,7 @@ export default function Header({ tag }: { tag?: string }) {
     <header className="top">
       <Link href="/" className="brand">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/assets/logo.svg" alt="" width={36} height={36} />
-        DAY PHOTO
+        <img src="/assets/logo-ddaysbooth-latar-gelap.svg" alt="ddaysbooth" width={160} height={35} />
       </Link>
       <div className="top-right">
         {tag && <span className="tag">{tag}</span>}

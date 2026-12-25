@@ -10,7 +10,7 @@ import { listFrames } from '@/lib/frame';
 import { encodeClip, LiveBuffer, liveSupported, uploadClip } from '@/lib/live';
 import { createResult, normalizePhoto } from '@/lib/session';
 import { drawLiveSlot, grabFrame, loadFrameImage, photoMap, renderStrip, stripLayout } from '@/lib/strip';
-import type { CustomFrame } from '@/lib/types';
+import { groupFrames, type CustomFrame } from '@/lib/types';
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 const defaultCount = (f: CustomFrame) => f.shots[f.shots.length - 1];
@@ -343,18 +343,29 @@ export default function Booth() {
     </>
   );
 
+  const groups = useMemo(() => groupFrames(frames ?? []), [frames]);
+  // Judul grup hanya ditampilkan bila ada lebih dari satu grup.
+  const showGroups = groups.length > 1;
+
   const frameChips = frames && (
-    <div className="chips">
-      {frames.map(f => (
-        <button
-          key={f.id}
-          className={f.id === frame?.id ? 'chip active' : 'chip'}
-          onClick={() => selectFrame(f)}
-          disabled={!canChangeFrame}
-          title={`${f.name} · ${shotLabel(f)}`}
-        >
-          {f.name}
-        </button>
+    <div className="chip-groups">
+      {groups.map(g => (
+        <div key={g.group} className="chip-group">
+          {showGroups && <span className="chip-group-title">{g.group}</span>}
+          <div className="chips">
+            {g.frames.map(f => (
+              <button
+                key={f.id}
+                className={f.id === frame?.id ? 'chip active' : 'chip'}
+                onClick={() => selectFrame(f)}
+                disabled={!canChangeFrame}
+                title={`${f.name} · ${shotLabel(f)}`}
+              >
+                {f.name}
+              </button>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );
@@ -377,8 +388,11 @@ export default function Booth() {
             )}
             {frames && frames.length > 0 && (
               <>
+                {groups.map(g => (
+                <div key={g.group} className="frame-group">
+                {showGroups && <h3 className="frame-group-title">{g.group} <small>({g.frames.length})</small></h3>}
                 <div className="frame-grid">
-                  {frames.map(f => (
+                  {g.frames.map(f => (
                     <button
                       key={f.id}
                       className={f.id === frame?.id ? 'frame-card active' : 'frame-card'}
@@ -395,6 +409,8 @@ export default function Booth() {
                     </button>
                   ))}
                 </div>
+                </div>
+                ))}
                 {countChips}
               </>
             )}
@@ -505,8 +521,7 @@ export default function Booth() {
             </div>
 
             <aside className="booth-side">
-              <span className="label">Pratinjau</span>
-              <canvas ref={canvasRef} className="preview" aria-label="Pratinjau strip" />
+              <canvas ref={canvasRef} className="preview" aria-label="Strip foto" />
               <span className="label">Frame</span>
               {frameChips}
               {countChips}

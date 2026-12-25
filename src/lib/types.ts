@@ -36,6 +36,8 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type CustomFrame = {
   id: string;
   name: string;
+  /** Grup untuk mengelompokkan pilihan frame; null = "Lainnya". */
+  group: string | null;
   src: string;   // URL gambar PNG (/api/frames/<id>/image), atau data URL saat masih draft
   width: number;
   height: number;
@@ -48,7 +50,21 @@ export type CustomFrame = {
 /** Frame + statistik pemakaian, untuk halaman admin. */
 export type AdminFrame = CustomFrame & { uses: number; users: number };
 /** Frame hasil olahan di browser, belum disimpan ke database. */
-export type FrameDraft = Omit<CustomFrame, 'id' | 'at' | 'shots'>;
+export type FrameDraft = Omit<CustomFrame, 'id' | 'at' | 'shots' | 'group'>;
+
+export const OTHER_GROUP = 'Lainnya';
+
+/** Kelompokkan frame per grup (urut abjad, "Lainnya" paling akhir); urutan frame di dalam grup tetap. */
+export function groupFrames<T extends CustomFrame>(frames: T[]): { group: string; frames: T[] }[] {
+  const map = new Map<string, T[]>();
+  for (const f of frames) {
+    const g = f.group || OTHER_GROUP;
+    map.set(g, [...(map.get(g) ?? []), f]);
+  }
+  return [...map.entries()]
+    .sort(([a], [b]) => (a === OTHER_GROUP ? 1 : b === OTHER_GROUP ? -1 : a.localeCompare(b, 'id')))
+    .map(([group, frames]) => ({ group, frames }));
+}
 export type Filter = { id: FilterId; name: string; css: string };
 
 export const MAX_SHOTS = 6; // batas foto per hasil

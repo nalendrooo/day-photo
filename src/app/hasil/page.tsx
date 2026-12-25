@@ -36,7 +36,7 @@ export default function Hasil() {
 
   async function downloadAll() {
     for (let i = 0; i < PHOTOS.length; i++) {
-      download(PHOTOS[i], `dayphoto-foto-${i + 1}.jpeg`);
+      download(PHOTOS[i], `ddaysbooth-foto-${i + 1}.jpeg`);
       await sleep(300);
     }
   }
@@ -44,7 +44,7 @@ export default function Hasil() {
   async function share() {
     try {
       const blob = await (await fetch('/media/strip.jpeg')).blob();
-      const file = new File([blob], 'dayphoto-strip.jpeg', { type: blob.type });
+      const file = new File([blob], 'ddaysbooth-strip.jpeg', { type: blob.type });
       if (navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
     } catch { /* dibatalkan */ }
   }
@@ -63,7 +63,7 @@ export default function Hasil() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="strip" src="/media/strip.jpeg" alt="Strip foto" />
           <div className="row center">
-            <a className="btn primary" href="/media/strip.jpeg" download="dayphoto-strip.jpeg">Unduh strip ↓</a>
+            <a className="btn primary" href="/media/strip.jpeg" download="ddaysbooth-strip.jpeg">Unduh strip ↓</a>
             {canShare && <button className="btn" onClick={share}>Bagikan</button>}
           </div>
         </section>
@@ -86,11 +86,11 @@ export default function Hasil() {
           <div className="media">
             <figure>
               <video src="/media/loop.mp4" autoPlay loop muted playsInline />
-              <figcaption>GIF <a href="/media/loop.mp4" download="dayphoto-gif.mp4">Unduh ↓</a></figcaption>
+              <figcaption>GIF <a href="/media/loop.mp4" download="ddaysbooth-gif.mp4">Unduh ↓</a></figcaption>
             </figure>
             <figure>
               <video src="/media/video.mp4" controls playsInline preload="metadata" />
-              <figcaption>Video <a href="/media/video.mp4" download="dayphoto-video.mp4">Unduh ↓</a></figcaption>
+              <figcaption>Video <a href="/media/video.mp4" download="ddaysbooth-video.mp4">Unduh ↓</a></figcaption>
             </figure>
           </div>
         </section>

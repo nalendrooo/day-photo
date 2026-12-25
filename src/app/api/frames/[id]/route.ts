@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { currentUser, forbidden, jsonError, unauthorized } from '@/lib/server/auth';
-import { FRAME_COLUMNS, parseName, parseShots, toFrame, type FrameRow } from '@/lib/server/frames';
+import { FRAME_COLUMNS, parseGroup, parseName, parseShots, toFrame, type FrameRow } from '@/lib/server/frames';
 import { db, ensureSchema, UUID } from '@/lib/server/sql';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -28,7 +28,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   }
 }
 
-/** Admin: ubah nama / pilihan jumlah foto, atau pulihkan frame yang dihapus (`deleted: false`). */
+/** Admin: ubah nama / grup / pilihan jumlah foto, atau pulihkan frame yang dihapus (`deleted: false`). */
 export async function PATCH(req: Request, { params }: Ctx) {
   const denied = await requireAdmin();
   if (denied) return denied;
@@ -48,6 +48,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
       if (!n) return jsonError('Nama frame tidak valid.');
       name = n;
     }
+    let group = cur.group_name;
+    if (body.group !== undefined) {
+      const g = parseGroup(body.group);
+      if (g === undefined) return jsonError('Nama grup tidak valid (maks 30 karakter).');
+      group = g;
+    }
     let shots = toFrame(cur).shots;
     if (body.deleted !== undefined && body.deleted !== false) return jsonError('Untuk menghapus, gunakan DELETE.');
     if (body.shots !== undefined) {
@@ -57,7 +63,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
 
     const [row] = await sql<FrameRow[]>`
-      UPDATE frames SET name = ${name}, shots = ${shots},
+      UPDATE frames SET name = ${name}, group_name = ${group}, shots = ${shots},
         deleted_at = ${body.deleted === false ? null : sql`deleted_at`}
       WHERE id = ${id}
       RETURNING ${sql.unsafe(FRAME_COLUMNS)}

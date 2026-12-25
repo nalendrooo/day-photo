@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { currentUser, forbidden, jsonError as bad, unauthorized } from '@/lib/server/auth';
-import { FRAME_COLUMNS, FRAME_COLUMNS_F, parseName, parseShots, toFrame, type FrameRow } from '@/lib/server/frames';
+import { FRAME_COLUMNS, FRAME_COLUMNS_F, parseGroup, parseName, parseShots, toFrame, type FrameRow } from '@/lib/server/frames';
 import { db, ensureSchema } from '@/lib/server/sql';
 import { defaultShots, type Rect } from '@/lib/types';
 
@@ -43,7 +43,7 @@ export async function GET(req: Request) {
 const isInt = (n: unknown, min: number, max: number): n is number =>
   Number.isInteger(n) && (n as number) >= min && (n as number) <= max;
 
-/** Admin: unggah frame { name, width, height, holes, src, shots? }. */
+/** Admin: unggah frame { name, group?, width, height, holes, src, shots? }. */
 export async function POST(req: Request) {
   const user = await currentUser().catch(() => null);
   if (!user) return unauthorized();
@@ -55,6 +55,8 @@ export async function POST(req: Request) {
   const { width, height, holes, src } = body;
   const name = parseName(body.name);
   if (!name) return bad('Nama frame tidak valid.');
+  const group = parseGroup(body.group);
+  if (group === undefined) return bad('Nama grup tidak valid (maks 30 karakter).');
   if (!isInt(width, 1, MAX_SIDE) || !isInt(height, 1, MAX_SIDE)) return bad('Ukuran frame tidak valid.');
   if (!Array.isArray(holes) || holes.length < 1 || holes.length > 20) return bad('Area foto tidak valid.');
   const rects: Rect[] = [];
@@ -75,8 +77,8 @@ export async function POST(req: Request) {
     await ensureSchema();
     const sql = db();
     const [row] = await sql<FrameRow[]>`
-      INSERT INTO frames (name, width, height, holes, shots, image)
-      VALUES (${name}, ${width}, ${height}, ${sql.json(rects)}, ${shots}, ${image})
+      INSERT INTO frames (name, group_name, width, height, holes, shots, image)
+      VALUES (${name}, ${group}, ${width}, ${height}, ${sql.json(rects)}, ${shots}, ${image})
       RETURNING ${sql.unsafe(FRAME_COLUMNS)}
     `;
     return NextResponse.json(toFrame(row), { status: 201 });
